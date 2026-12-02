@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"slices"
 )
 
 func main() {
@@ -23,6 +24,8 @@ func main() {
         panic(err)
     }
 
+    slices.SortFunc(data, func(a, b byte) int { return mod(colors[b] - 1, 6) - mod(colors[a] - 1, 6) })
+
     result := 0
 
     for _, b := range data {
@@ -40,4 +43,8 @@ func main() {
     }
 
     fmt.Println(result)
+}
+
+func mod(a, n int) int {
+    return ((a % n) + n) % n
 }
