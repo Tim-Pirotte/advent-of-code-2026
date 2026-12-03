@@ -1,0 +1,36 @@
+﻿goos: windows
+goarch: amd64
+pkg: github.com/tim-pirotte/advent-of-code-2026/02/1
+cpu: AMD Ryzen 7 7735HS with Radeon Graphics        
+BenchmarkBranched-16    	  350023	      3326 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBranched-16    	  303680	      3334 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBranched-16    	  307243	      3635 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBranched-16    	  358232	      3385 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBranched-16    	  378280	      3242 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBranched-16    	  307258	      3656 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBranched-16    	  374136	      3240 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBranched-16    	  375872	      3291 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBranched-16    	  377259	      3239 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBranched-16    	  372313	      3309 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMod-16         	  381258	      3153 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMod-16         	  389744	      3206 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMod-16         	  378343	      3129 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMod-16         	  375108	      3232 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMod-16         	  381727	      3133 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMod-16         	  384470	      3198 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMod-16         	  377106	      3194 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMod-16         	  386737	      3152 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMod-16         	  384489	      3201 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMod-16         	  388414	      3137 ns/op	       0 B/op	       0 allocs/op
+BenchmarkUnsafe-16      	  426315	      2881 ns/op	       0 B/op	       0 allocs/op
+BenchmarkUnsafe-16      	  413312	      2832 ns/op	       0 B/op	       0 allocs/op
+BenchmarkUnsafe-16      	  419766	      2886 ns/op	       0 B/op	       0 allocs/op
+BenchmarkUnsafe-16      	  412772	      2879 ns/op	       0 B/op	       0 allocs/op
+BenchmarkUnsafe-16      	  429471	      2883 ns/op	       0 B/op	       0 allocs/op
+BenchmarkUnsafe-16      	  417326	      2839 ns/op	       0 B/op	       0 allocs/op
+BenchmarkUnsafe-16      	  431246	      2966 ns/op	       0 B/op	       0 allocs/op
+BenchmarkUnsafe-16      	  405660	      3174 ns/op	       0 B/op	       0 allocs/op
+BenchmarkUnsafe-16      	  373596	      3008 ns/op	       0 B/op	       0 allocs/op
+BenchmarkUnsafe-16      	  411945	      2960 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/tim-pirotte/advent-of-code-2026/02/1	36.978s
