@@ -6,6 +6,9 @@ import (
 	"slices"
 )
 
+// ((nextIndex - currIndex + patternLength - 1) % patterbLength) + 1
+// Maybe start from 1
+
 func main() {
     colors := map[byte]int {
         'r': 0,
