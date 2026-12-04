@@ -15,11 +15,9 @@ func main() {
 
 	line := strings.ReplaceAll(string(data), "\n", "")
 	line = strings.ReplaceAll(line, "\r", "")
+	found := false
 
-	instructionCount := 0
-	smallestValidLength := len(line)
-
-	for targetLength := len(line) - 1; targetLength > 0; targetLength-- {
+	for targetLength := 1; targetLength < len(line); targetLength++ {
 		filled := make([]rune, targetLength)
 		valid := true
 
@@ -37,11 +35,13 @@ func main() {
 		}
 
 		if valid {
-			smallestValidLength = targetLength
+			fmt.Println(targetLength)
+			found = true
+			break
 		}
 	}
 
-	instructionCount += smallestValidLength
-
-	fmt.Println(instructionCount)
+	if !found {
+		fmt.Println(len(line))
+	}
 }

@@ -21,9 +21,9 @@ func main() {
 
 	for scanner.Scan() {
 		line := scanner.Text()
-        smallestValidLength := len(line)
+		found := false
 
-        for targetLength := len(line) - 1; targetLength > 0; targetLength-- {
+        for targetLength := 1; targetLength < len(line); targetLength++ {
             filled := make([]rune, targetLength)
 			valid := true
 
@@ -41,11 +41,15 @@ func main() {
             }
 
 			if valid {
-				smallestValidLength = targetLength
+				instructionCount += targetLength
+				found = true
+				break
 			}
         }
 
-        instructionCount += smallestValidLength
+		if !found {
+			instructionCount += len(line)
+		}
 	}
 
 	if err := scanner.Err(); err != nil {
