@@ -4,9 +4,24 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"runtime/pprof"
 )
 
 func main() {
+	f, err := os.Create("cpu.prof")
+
+	if err != nil {
+		panic(err)
+	}
+
+	defer f.Close()
+
+	if err := pprof.StartCPUProfile(f); err != nil {
+		panic(err)
+	}
+
+	defer pprof.StopCPUProfile()
+
 	data, err := os.ReadFile("input.txt")
     
     if err != nil {
@@ -18,6 +33,8 @@ func main() {
 	found := false
 
 	for targetLength := 1; targetLength < len(line); targetLength++ {
+		// We could prefil the first targetLength characters to avoid the % and the checks
+		// but the program is already so fast that only reading the file shows up on the profiler.
 		filled := make([]rune, targetLength)
 		valid := true
 
