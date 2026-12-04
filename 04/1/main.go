@@ -16,19 +16,11 @@ func main() {
 	defer file.Close()
 
 	scanner := bufio.NewScanner(file)
-	lines := []string{}
-
-	for scanner.Scan() {
-		lines = append(lines, scanner.Text())
-	}
-
-	if err := scanner.Err(); err != nil {
-		panic(err)
-	}
 
 	instructionCount := 0
 
-	for _, line := range lines {
+	for scanner.Scan() {
+		line := scanner.Text()
         smallestValidLength := len(line)
 
         for targetLength := len(line) - 1; targetLength > 0; targetLength-- {
@@ -54,6 +46,10 @@ func main() {
         }
 
         instructionCount += smallestValidLength
+	}
+
+	if err := scanner.Err(); err != nil {
+		panic(err)
 	}
 
 	fmt.Println(instructionCount)
