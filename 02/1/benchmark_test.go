@@ -42,3 +42,15 @@ func BenchmarkUnsafe(b *testing.B) {
         result = implementationUnsafe(data)
     }
 }
+
+func BenchmarkInt(b *testing.B) {
+    data, err := os.ReadFile("../input.txt")
+    
+    if err != nil {
+        b.Fatal(err)
+    }
+
+    for b.Loop() {
+        result = implementationInt(data)
+    }
+}

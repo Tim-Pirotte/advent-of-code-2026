@@ -119,3 +119,42 @@ func implementationUnsafe(data []byte) int {
 
     return result
 }
+
+func implementationInt(data []byte) int {
+    pos := 0
+    result := 0
+
+    loop:
+    for _, b := range data {
+        var n int
+        
+        switch b {
+        case 'r':
+            n = 0
+        case 'o':
+            n = 1
+        case 'y':
+            n = 2
+        case 'g':
+            n = 3
+        case 'b':
+            n = 4
+        case 'v':
+            n = 5
+        default:
+            break loop
+        }
+
+        branch := 0
+
+        if n <= pos {
+            branch = 1
+        }
+
+        result += branch * (6 - (pos - n)) + (1 - branch) * (n - pos)
+
+        pos = n
+    }
+
+    return result
+}
