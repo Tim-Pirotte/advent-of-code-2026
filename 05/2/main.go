@@ -135,11 +135,9 @@ func tryCombinations(value int, instructions []instruction, numbers map[int]bool
     for _, instruction := range instructions {
         result := instruction.eval(value)
 
-        if result < 10_000 {
-            if _, ok := numbers[result]; !ok {
-                numbers[result] = true
-                tryCombinations(result, instructions, numbers)
-            }
+        if _, ok := numbers[result]; result < 10_000 && !ok {
+            numbers[result] = true
+            tryCombinations(result, instructions, numbers)
         }
     }
 }
