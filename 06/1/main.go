@@ -9,7 +9,38 @@ import (
 )
 
 func main() {
-	file, err := os.Open("input.txt")
+	lights := parseLights("input.txt")
+
+    visited := map[int]bool{}
+    frontier := findCorners(lights, visited)
+    nextFrontier := []int{}
+
+    for {
+        for _, light := range frontier {
+            for neighbour := range lights[light] {
+                if _, ok := visited[neighbour]; !ok {
+                    visited[neighbour] = true
+                    nextFrontier = append(nextFrontier, neighbour)
+                }
+            }
+        }
+
+        if len(nextFrontier) == 1 {
+            fmt.Println(nextFrontier[0])
+
+            return
+        }
+
+        if len(nextFrontier) == 0 {
+            panic("Nothing in the frontier")
+        }
+
+        frontier, nextFrontier = nextFrontier, frontier[:0]
+    }
+}
+
+func parseLights(path string) map[int]map[int]bool {
+    file, err := os.Open(path)
 
 	if err != nil {
 		panic(err)
@@ -59,7 +90,10 @@ func main() {
 		panic(err)
 	}
 
-    visited := map[int]bool{}
+    return lights
+}
+
+func findCorners(lights map[int]map[int]bool, visited map[int]bool) []int {
     frontier := []int{}
 
     for light, neighbours := range lights {
@@ -69,28 +103,5 @@ func main() {
         }
     }
 
-    for {
-        nextFrontier := []int{}
-
-        for _, light := range frontier {
-            for neighbour := range lights[light] {
-                if _, ok := visited[neighbour]; !ok {
-                    visited[neighbour] = true
-                    nextFrontier = append(nextFrontier, neighbour)
-                }
-            }
-        }
-
-        if len(nextFrontier) == 1 {
-            fmt.Println(nextFrontier[0])
-
-            return
-        }
-
-        if len(nextFrontier) == 0 {
-            panic("Nothing in the frontier")
-        }
-
-        frontier = nextFrontier
-    }
+    return frontier
 }
