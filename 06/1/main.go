@@ -12,31 +12,20 @@ func main() {
 	lights := parseLights("input.txt")
 
     visited := map[int]bool{}
-    frontier := findCorners(lights, visited)
-    nextFrontier := []int{}
+    queue := findCorners(lights, visited)
 
-    for {
-        for _, light := range frontier {
-            for neighbour := range lights[light] {
-                if _, ok := visited[neighbour]; !ok {
-                    visited[neighbour] = true
-                    nextFrontier = append(nextFrontier, neighbour)
-                }
+    for len(queue) > 1 {
+        for neighbour := range lights[queue[0]] {
+            if _, ok := visited[neighbour]; !ok {
+                queue = append(queue, neighbour)
+                visited[neighbour] = true
             }
         }
 
-        if len(nextFrontier) == 1 {
-            fmt.Println(nextFrontier[0])
-
-            return
-        }
-
-        if len(nextFrontier) == 0 {
-            panic("Nothing in the frontier")
-        }
-
-        frontier, nextFrontier = nextFrontier, frontier[:0]
+        queue = queue[1:]
     }
+
+    fmt.Println(queue[0])
 }
 
 func parseLights(path string) map[int]map[int]bool {
