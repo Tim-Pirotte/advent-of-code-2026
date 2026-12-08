@@ -9,6 +9,8 @@ import (
 	"strings"
 )
 
+const epsilon = 1e-9
+
 type position struct {
 	x float64
 	y float64
@@ -21,34 +23,24 @@ type equation struct {
 
 func main() {
 	equations, xIndex, coefficientsCount := parseEquations("input.txt")
-    pivotRows := make([]int, coefficientsCount)
-
-    for i := range pivotRows {
-        pivotRows[i] = -1
-    }
-
+    pivotRowOfColumn := make([]int, coefficientsCount)
     row := 0
 
     for column := 0; column < coefficientsCount && row < len(equations); column++ {
         largestRow := -1
         largestValue := -1.0
 
-        for i := row; i < len(equations); i++ {
-            if column < len(equations[i].coefficients) {
-                absoluteValue := math.Abs(float64(equations[i].coefficients[column]))
+        for i, equation := range equations[row:] {
+            absoluteValue := math.Abs(float64(equation.coefficients[column]))
 
-                if absoluteValue > largestValue {
-                    largestRow = i
-                    largestValue = absoluteValue
-                }
-            } else {
-                panic("will this be triggered?")
+            if absoluteValue > largestValue {
+                largestRow = row + i
+                largestValue = absoluteValue
             }
         }
 
-        if largestValue > 1e-9 {
+        if largestValue > epsilon {
             equations[row], equations[largestRow] = equations[largestRow], equations[row]
-
             pivot := equations[row].coefficients[column]
 
             for i := column; i < coefficientsCount; i++ {
@@ -60,7 +52,9 @@ func main() {
 
             for i := range equations {
                 if i != row {
-                    if factor := equations[i].coefficients[column]; factor != 0 {
+                    factor := equations[i].coefficients[column]
+
+                    if factor < epsilon || epsilon < factor {
                         for j := column; j < coefficientsCount; j++ {
                             equations[i].coefficients[j] -= factor * equations[row].coefficients[j]
                         }
@@ -71,12 +65,12 @@ func main() {
                 }
             }
 
-            pivotRows[column] = row
+            pivotRowOfColumn[column] = row
             row++
         }
     }
 
-    rowWithX := pivotRows[xIndex]
+    rowWithX := pivotRowOfColumn[xIndex]
     fmt.Println(equations[rowWithX].constant.x, equations[rowWithX].constant.y)
 }
 
