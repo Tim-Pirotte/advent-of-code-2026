@@ -54,7 +54,7 @@ func main() {
                 if i != row {
                     factor := equations[i].coefficients[column]
 
-                    if factor < epsilon || epsilon < factor {
+                    if math.Abs(factor) > epsilon {
                         for j := column; j < coefficientsCount; j++ {
                             equations[i].coefficients[j] -= factor * equations[row].coefficients[j]
                         }
