@@ -6,6 +6,14 @@ import (
 	"os"
 )
 
+type connectionType int
+
+const (
+    free connectionType = iota
+    connect
+    block
+)
+
 var printTimes = map[byte]int {
     '|': 2,
     '-': 3,
@@ -15,25 +23,18 @@ var printTimes = map[byte]int {
     'J': 13,
 }
 
-var charToConnections = map[byte]connections{
-    '|': {false, true, false, true},
-    '-': {true, false, true, false},
-    'F': {false, false, true, true},
-    '7': {true, false, false, true},
-    'L': {false, true, true, false},
-    'J': {true, true, false, false},
-    '#': {false, false, false, false},
-}
-
-type connections struct {
-    left   bool
-    top    bool
-    right  bool
-    bottom bool
+var charToConnections = map[byte][4]connectionType{
+    '|': {block, connect, block, connect},
+    '-': {connect, block, connect, block},
+    'F': {block, block, connect, connect},
+    '7': {connect, block, block, connect},
+    'L': {block, connect, connect, block},
+    'J': {connect, connect, block, block},
+    '#': {block, block, block, block},
 }
 
 func main() {
-	file, err := os.Open("input.txt")
+	file, err := os.Open("test_input.txt")
 
 	if err != nil {
 		panic(err)
@@ -60,39 +61,46 @@ func main() {
         for i := range lines {
             for j := range lines[i] {
                 if lines[i][j] == '.' {
-                    c := connections{}
-                    isLocked := connections{}
+                    c := [4]connectionType{}
 
                     if j > 0 {
                         char := lines[i][j - 1]
-                        c.left = charToConnections[char].right
-                        isLocked.left = char != '.'
+
+                        if char != '.' {
+                            c[0] = charToConnections[char][2]    
+                        }
                     } else {
-                        isLocked.left = true
+                        c[0] = block
                     }
 
                     if i > 0 {
                         char := lines[i - 1][j]
-                        c.top = charToConnections[char].bottom
-                        isLocked.top = char != '.'
+                        
+                        if char != '.' {
+                            c[1] = charToConnections[char][3]    
+                        }
                     } else {
-                        isLocked.top = true
+                        c[1] = block
                     }
 
                     if j + 1 < len(lines[0]) {
                         char := lines[i][j + 1]
-                        c.right = charToConnections[char].left
-                        isLocked.right = char != '.'
+                        
+                        if char != '.' {
+                            c[2] = charToConnections[char][0]    
+                        }
                     } else {
-                        isLocked.right = true
+                        c[2] = block
                     }
                 
                     if i + 1 < len(lines) {
                         char := lines[i + 1][j]
-                        c.bottom = charToConnections[char].top
-                        isLocked.bottom = char != '.'
+                        
+                        if char != '.' {
+                            c[3] = charToConnections[char][1]    
+                        }
                     } else {
-                        isLocked.bottom = true
+                        c[3] = block
                     }
 
                     var possibleValue byte
@@ -100,10 +108,10 @@ func main() {
 
                     for char, connection := range charToConnections {
                         if char != '#' &&
-                            (!isLocked.left || c.left == connection.left) &&
-                            (!isLocked.top || c.top == connection.top) &&
-                            (!isLocked.right || c.right == connection.right) &&
-                            (!isLocked.bottom || c.bottom == connection.bottom) {
+                            (c[0] == free || c[0] == connection[0]) &&
+                            (c[1] == free || c[1] == connection[1]) &&
+                            (c[2] == free || c[2] == connection[2]) &&
+                            (c[3] == free || c[3] == connection[3]) {
                             if possibleValue == 0 {
                                 possibleValue = char
                             } else {
