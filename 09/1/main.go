@@ -46,7 +46,7 @@ var charToConnections = map[byte][4]connectionType{
 }
 
 func main() {
-	file, err := os.Open("input.txt")
+	file, err := os.Open("test_input.txt")
 
 	if err != nil {
 		panic(err)
