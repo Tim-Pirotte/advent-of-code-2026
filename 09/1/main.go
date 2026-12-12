@@ -14,6 +14,18 @@ const (
     block
 )
 
+type offset struct {
+    x int
+    y int
+}
+
+var offsets = [4]offset{
+    {0, -1},
+    {-1, 0},
+    {0, 1},
+    {1, 0},
+}
+
 var printTimes = map[byte]int {
     '|': 2,
     '-': 3,
@@ -34,7 +46,7 @@ var charToConnections = map[byte][4]connectionType{
 }
 
 func main() {
-	file, err := os.Open("test_input.txt")
+	file, err := os.Open("input.txt")
 
 	if err != nil {
 		panic(err)
@@ -63,55 +75,36 @@ func main() {
                 if lines[i][j] == '.' {
                     c := [4]connectionType{}
 
-                    if j > 0 {
-                        char := lines[i][j - 1]
+                    for k, offset := range offsets {
+                        x := i + offset.x
+                        y := j + offset.y
 
-                        if char != '.' {
-                            c[0] = charToConnections[char][2]    
-                        }
-                    } else {
-                        c[0] = block
-                    }
+                        if 0 <= x && x < len(lines) && 0 <= y && y < len(lines[0]) {
+                            char := lines[x][y]
 
-                    if i > 0 {
-                        char := lines[i - 1][j]
-                        
-                        if char != '.' {
-                            c[1] = charToConnections[char][3]    
+                            if char != '.' {
+                                c[k] = charToConnections[char][(k + 2) % 4]
+                            }
+                        } else {
+                            c[k] = block
                         }
-                    } else {
-                        c[1] = block
-                    }
-
-                    if j + 1 < len(lines[0]) {
-                        char := lines[i][j + 1]
-                        
-                        if char != '.' {
-                            c[2] = charToConnections[char][0]    
-                        }
-                    } else {
-                        c[2] = block
-                    }
-                
-                    if i + 1 < len(lines) {
-                        char := lines[i + 1][j]
-                        
-                        if char != '.' {
-                            c[3] = charToConnections[char][1]    
-                        }
-                    } else {
-                        c[3] = block
                     }
 
                     var possibleValue byte
                     valid := true
 
                     for char, connection := range charToConnections {
-                        if char != '#' &&
-                            (c[0] == free || c[0] == connection[0]) &&
-                            (c[1] == free || c[1] == connection[1]) &&
-                            (c[2] == free || c[2] == connection[2]) &&
-                            (c[3] == free || c[3] == connection[3]) {
+                        v := char != '#'
+
+                        for k := range c {
+                            if !v {
+                                break
+                            }
+                            
+                            v = v && (c[k] == free || c[k] == connection[k])  
+                        }
+
+                        if v {
                             if possibleValue == 0 {
                                 possibleValue = char
                             } else {
