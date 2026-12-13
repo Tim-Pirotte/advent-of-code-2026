@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"runtime/pprof"
 )
 
 type connectionType int
@@ -52,10 +51,18 @@ var charToConnections = map[byte][4]connectionType{
     'J': {connect, connect, block, block},
 }
 
+var charToConnectionsTable [256][4]connectionType
+
 var possibleValues [3 * 3 * 3 * 3][]byte
 var powersOf3 = [4]int{1, 3, 9, 27}
 
 func init() {
+    for char, connections := range charToConnections {
+        charToConnectionsTable[char] = connections
+    }
+
+    charToConnectionsTable['#'] = [4]connectionType{block, block, block, block}
+
     for i := range possibleValues {
         c := [4]connectionType{}
         n := i
@@ -84,20 +91,6 @@ func init() {
 }
 
 func main() {
-    f, err := os.Create("cpu.prof")
-
-    if err != nil {
-        panic(err)
-    }
-    
-    defer f.Close()
-
-    if err := pprof.StartCPUProfile(f); err != nil {
-        panic(err)
-    }
-
-    defer pprof.StopCPUProfile()
-
 	file, err := os.Open("input.txt")
 
 	if err != nil {
@@ -235,10 +228,8 @@ func (s *solver) getPossibleCellValues(cell coord) []byte {
 
         if x < 0 || x >= len(s.lines) || y < 0 || y >= len(s.lines[0]) {
             i += int(block) * powersOf3[k]
-        } else if char := s.lines[x][y]; char == '#' {
-            i += int(block) * powersOf3[k]
-        } else if char != '.' {
-            i += int(charToConnections[char][(k + 2) % 4]) * powersOf3[k]
+        } else if char := s.lines[x][y]; char != '.' {
+            i += int(charToConnectionsTable[char][(k + 2) % 4]) * powersOf3[k]
         }
     }
 
@@ -291,7 +282,7 @@ func (s *solver) hasCycles(start coord) bool {
             return false
         }
 
-        for j, t := range charToConnections[char] {
+        for j, t := range charToConnectionsTable[char] {
             if j != entrypoint && t == connect {
                 current.x += offsets[j].x
                 current.y += offsets[j].y
@@ -311,7 +302,7 @@ func (s *solver) hasCycles(start coord) bool {
 }
 
 func getEntrypoint(char byte) int {
-    for i, t := range charToConnections[char] {
+    for i, t := range charToConnectionsTable[char] {
         if t == connect {
             return i
         }
