@@ -15,9 +15,9 @@ const (
 )
 
 type solver struct {
-    lines     [][]byte
-    changes   []coord
-    blockages int
+    lines      [][]byte
+    changes    []coord
+    blockages  int
 }
 
 type coord struct {
@@ -41,6 +41,7 @@ var printTimes = map[byte]int {
     'J': 13,
 }
 
+// The order of this map may not change during execution
 var charToConnections = map[byte][4]connectionType{
     '|': {block, connect, block, connect},
     '-': {connect, block, connect, block},
@@ -48,11 +49,41 @@ var charToConnections = map[byte][4]connectionType{
     '7': {connect, block, block, connect},
     'L': {block, connect, connect, block},
     'J': {connect, connect, block, block},
-    '#': {block, block, block, block},
+}
+
+var possibleValues [3 * 3 * 3 * 3][]byte
+var powersOf3 = [4]int{1, 3, 9, 27}
+
+func init() {
+    for i := range possibleValues {
+        c := [4]connectionType{}
+        n := i
+
+        for j := range c {
+            c[j] = connectionType(n % 3)
+            n /= 3
+        }
+
+        for char, connections := range charToConnections {
+            ok := true
+
+            for j := range c {
+                if c[j] != free && c[j] != connections[j] {
+                    ok = false
+                    
+                    break
+                }
+            }
+
+            if ok {
+                possibleValues[i] = append(possibleValues[i], char)
+            }
+        }
+    }
 }
 
 func main() {
-	file, err := os.Open("input.txt")
+	file, err := os.Open("test_input.txt")
 
 	if err != nil {
 		panic(err)
@@ -75,17 +106,7 @@ func main() {
         panic("no valid solution")
     }
 
-    time := 0
-
-    for i, line := range lines {
-        for j, char := range line {
-            if cost, ok := printTimes[char]; ok {
-                time += cost * (1 + i + 1_000 * j)
-            }
-        }
-    }
-
-	fmt.Println("Time:", time)
+	fmt.Println("Time:", getTimeToPrint(lines))
 
     for _, line := range lines {
         fmt.Println(string(line))
@@ -129,7 +150,7 @@ func (s *solver) repairCircuitBoard(start coord) bool {
     unknown, ok := s.getUnknownCell(start)
     
     if !ok {
-        return !s.hasCycles()
+        return true
     }
 
     resetPoint := len(s.changes)
@@ -137,7 +158,7 @@ func (s *solver) repairCircuitBoard(start coord) bool {
     for _, value := range s.getPossibleCellValues(unknown) {
         s.set(unknown, value)
 
-        if s.fillFixedCells(s.getNeighbours(unknown)) && s.repairCircuitBoard(unknown) {
+        if !s.hasCycles(unknown) && s.fillFixedCells(s.getNeighbours(unknown)) && s.repairCircuitBoard(unknown) {
             return true
         }
 
@@ -174,6 +195,11 @@ func (s *solver) fillFixedCells(stack []coord) bool {
                 return false
             case 1:
                 s.set(current, values[0])
+                
+                if s.hasCycles(current) {
+                    return false
+                }
+
                 stack = append(stack, s.getNeighbours(current)...)
             }
         }
@@ -183,7 +209,7 @@ func (s *solver) fillFixedCells(stack []coord) bool {
 }
 
 func (s *solver) getNeighbours(c coord) []coord {
-    neighbours := []coord{}
+    neighbours := make([]coord, 0, len(offsets))
 
     for _, offset := range offsets {
         c := coord{c.x + offset.x, c.y + offset.y}
@@ -199,42 +225,19 @@ func (s *solver) getNeighbours(c coord) []coord {
 }
 
 func (s *solver) getPossibleCellValues(cell coord) []byte {
-    c := [4]connectionType{}
-
+    i := 0
+    
     for k, offset := range offsets {
-        x := cell.x + offset.x
-        y := cell.y + offset.y
+        x, y := cell.x + offset.x, cell.y + offset.y
 
-        if 0 <= x && x < len(s.lines) && 0 <= y && y < len(s.lines[0]) {
-            char := s.lines[x][y]
-
-            if char != '.' {
-                c[k] = charToConnections[char][(k + 2) % 4]
-            }
-        } else {
-            c[k] = block
+        if x < 0 || x >= len(s.lines) || y < 0 || y >= len(s.lines[0]) {
+            i += int(block) * powersOf3[k]
+        } else if char := s.lines[x][y]; char != '.' {
+            i += int(charToConnections[char][(k + 2) % 4]) * powersOf3[k]
         }
     }
 
-    values := make([]byte, 0, 4)
-
-    for char, connection := range charToConnections {
-        v := char != '#'
-
-        for k := range c {
-            if !v {
-                break
-            }
-            
-            v = v && (c[k] == free || c[k] == connection[k])  
-        }
-
-        if v {
-            values = append(values, char)
-        }
-    }
-
-    return values
+    return possibleValues[i]
 }
 
 func (s *solver) getUnknownCell(start coord) (coord, bool) {
@@ -253,51 +256,28 @@ func (s *solver) getUnknownCell(start coord) (coord, bool) {
     return coord{}, false
 }
 
-// TODO check this for sub solved parts too
-func (s *solver) hasCycles() bool {
-    currentLocation := coord{}
-    entrypoint := -1
+func (s *solver) hasCycles(start coord) bool {
+    entrypoint := getEntrypoint(s.lines[start.x][start.y])
 
-    outer:
-    for i := range s.lines {
-        for j, cell := range s.lines[i] {
-            if cell != '#' {
-                currentLocation.x = i
-                currentLocation.y = j
-                
-                for i, t := range charToConnections[cell] {
-                    if t == connect {
-                        entrypoint = i
-                    }
-                }
-
-                break outer
-            }
-        }
-    }
-
-    // All #
-    if entrypoint == -1 {
-        return false
-    }
-
-    seen := map[coord]bool{currentLocation: true}
+    current := start
 
     for i := 0; i < len(s.lines) * len(s.lines[0]) - s.blockages - 1; i++ {
-        char := s.lines[currentLocation.x][currentLocation.y]
+        char := s.lines[current.x][current.y]
+
+        if char == '.' {
+            return false
+        }
 
         for j, t := range charToConnections[char] {
             if j != entrypoint && t == connect {
-                currentLocation.x += offsets[j].x
-                currentLocation.y += offsets[j].y
+                current.x += offsets[j].x
+                current.y += offsets[j].y
 
                 entrypoint = (j + 2) % 4
 
-                if _, ok := seen[currentLocation]; ok {
+                if current == start {
                     return true
                 }
-
-                seen[currentLocation] = true
 
                 break
             }
@@ -305,4 +285,28 @@ func (s *solver) hasCycles() bool {
     }
 
     return false
+}
+
+func getEntrypoint(char byte) int {
+    for i, t := range charToConnections[char] {
+        if t == connect {
+            return i
+        }
+    }
+
+    panic("unreachable")
+}
+
+func getTimeToPrint(lines [][]byte) int {
+    time := 0
+
+    for i, line := range lines {
+        for j, char := range line {
+            if cost, ok := printTimes[char]; ok {
+                time += cost * (1 + i + 1_000 * j)
+            }
+        }
+    }
+
+    return time
 }
