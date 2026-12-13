@@ -14,6 +14,27 @@ const (
     block
 )
 
+type solver struct {
+    lines     [][]byte
+    changes   []coord
+    blockages int
+}
+
+func NewSolver(lines [][]byte) *solver {
+    return &solver{lines, []coord{}, countBlockages(lines)}
+}
+
+func (s *solver) set(c coord, v byte) {
+    s.lines[c.x][c.y] = v
+    s.changes = append(s.changes, c)
+}
+
+func (s *solver) undo(until int) {
+    for _, change := range s.changes[until:] {
+        s.lines[change.x][change.y] = '.'
+    }
+}
+
 type coord struct {
     x int
     y int
@@ -65,10 +86,7 @@ func main() {
 		panic(err)
 	}
 
-    blockages := countBlockages(lines)
-    _, ok := repairCircuitBoard(lines, blockages, coord{0, 0})
-
-    if !ok {
+    if !NewSolver(lines).repairCircuitBoard(coord{0, 0}) {
         panic("no valid solution")
     }
 
@@ -89,34 +107,40 @@ func main() {
     }
 }
 
-func repairCircuitBoard(lines [][]byte, blockages int, start coord) ([]coord, bool) {
-    changes, ok := fillFixedCells(lines, start) 
+func (s *solver) repairCircuitBoard(start coord) bool {
+    resetPoint := len(s.changes)
     
-    if !ok {
-        return changes, false
+    if !s.fillFixedCells(start) {
+        s.undo(resetPoint)
+        
+        return false
     }
 
-    unknown, ok := getUnknownCell(lines, start)
+    unknown, ok := s.getUnknownCell(start)
     
     if !ok {
-        return changes, !hasCycles(lines, blockages)
+        if s.hasCycles() {
+            s.undo(resetPoint)
+
+            return false
+        }
+        
+        return true
     }
-    
-    values := getPossibleCellValues(lines, unknown)
 
-    for _, value := range values {
-        lines[unknown.x][unknown.y] = value
-        furtherChanges, ok := repairCircuitBoard(lines, blockages, unknown)
+    for _, value := range s.getPossibleCellValues(unknown) {
+        s.set(unknown, value)
 
-        if ok {
-            return nil, true
+        if s.repairCircuitBoard(unknown) {
+            return true
         }
 
-        undo(lines, furtherChanges)
-        undo(lines, []coord{unknown})
+        s.undo(len(s.changes) - 1)
     }
 
-    return changes, false
+    s.undo(resetPoint)
+
+    return false
 }
 
 func countBlockages(lines [][]byte) int {
@@ -133,16 +157,15 @@ func countBlockages(lines [][]byte) int {
     return blockedCount
 }
 
-func fillFixedCells(lines [][]byte, start coord) ([]coord, bool) {
+func (s *solver) fillFixedCells(start coord) bool {
     jStart := start.y
     stack := []coord{}
-    changes := []coord{}
 
-    for i := start.x; i < len(lines); i++ {
-        for j := jStart; j < len(lines[0]); j++ {
+    for i := start.x; i < len(s.lines); i++ {
+        for j := jStart; j < len(s.lines[0]); j++ {
             jStart = 0
 
-            if lines[i][j] == '.' {
+            if s.lines[i][j] == '.' {
                 stack = append(stack, coord{i, j})
             }
         }
@@ -151,20 +174,19 @@ func fillFixedCells(lines [][]byte, start coord) ([]coord, bool) {
     for len(stack) > 0 {
         current := stack[len(stack) - 1]
         stack = stack[:len(stack) - 1]
-        values := getPossibleCellValues(lines, current)
+        values := s.getPossibleCellValues(current)
     
         switch len(values) {
         case 0:
-            return nil, false
+            return false
         case 1:
-            lines[current.x][current.y] = values[0]
-            changes = append(changes, current)
+            s.set(current, values[0])
 
             for _, offset := range offsets {
                 c := coord{current.x + offset.x, current.y + offset.y}
 
-                if 0 <= c.x && c.x < len(lines) && 0 <= c.y && c.y < len(lines[0]) {
-                    if lines[c.x][c.y] == '.' {
+                if 0 <= c.x && c.x < len(s.lines) && 0 <= c.y && c.y < len(s.lines[0]) {
+                    if s.lines[c.x][c.y] == '.' {
                         stack = append(stack, c)
                     }
                 }
@@ -172,18 +194,18 @@ func fillFixedCells(lines [][]byte, start coord) ([]coord, bool) {
         }
     }
 
-    return changes, true
+    return true
 }
 
-func getPossibleCellValues(lines [][]byte, cell coord) []byte {
+func (s *solver) getPossibleCellValues(cell coord) []byte {
     c := [4]connectionType{}
 
     for k, offset := range offsets {
         x := cell.x + offset.x
         y := cell.y + offset.y
 
-        if 0 <= x && x < len(lines) && 0 <= y && y < len(lines[0]) {
-            char := lines[x][y]
+        if 0 <= x && x < len(s.lines) && 0 <= y && y < len(s.lines[0]) {
+            char := s.lines[x][y]
 
             if char != '.' {
                 c[k] = charToConnections[char][(k + 2) % 4]
@@ -214,14 +236,14 @@ func getPossibleCellValues(lines [][]byte, cell coord) []byte {
     return values
 }
 
-func getUnknownCell(lines [][]byte, start coord) (coord, bool) {
+func (s *solver) getUnknownCell(start coord) (coord, bool) {
     jStart := start.y
     
-    for i := start.x; i < len(lines); i++ {
-        for j := jStart; j < len(lines[0]); j++ {
+    for i := start.x; i < len(s.lines); i++ {
+        for j := jStart; j < len(s.lines[0]); j++ {
             jStart = 0
 
-            if lines[i][j] == '.' {
+            if s.lines[i][j] == '.' {
                 return coord{i, j}, true
             }
         }
@@ -230,13 +252,14 @@ func getUnknownCell(lines [][]byte, start coord) (coord, bool) {
     return coord{}, false
 }
 
-func hasCycles(lines [][]byte, blockages int) bool {
+// TODO check this for sub solved parts too
+func (s *solver) hasCycles() bool {
     currentLocation := coord{}
     entrypoint := -1
 
     outer:
-    for i := range lines {
-        for j, cell := range lines[i] {
+    for i := range s.lines {
+        for j, cell := range s.lines[i] {
             if cell != '#' {
                 currentLocation.x = i
                 currentLocation.y = j
@@ -259,8 +282,8 @@ func hasCycles(lines [][]byte, blockages int) bool {
 
     seen := map[coord]bool{currentLocation: true}
 
-    for i := 0; i < len(lines) * len(lines[0]) - blockages - 1; i++ {
-        char := lines[currentLocation.x][currentLocation.y]
+    for i := 0; i < len(s.lines) * len(s.lines[0]) - s.blockages - 1; i++ {
+        char := s.lines[currentLocation.x][currentLocation.y]
 
         for j, t := range charToConnections[char] {
             if j != entrypoint && t == connect {
@@ -281,10 +304,4 @@ func hasCycles(lines [][]byte, blockages int) bool {
     }
 
     return false
-}
-
-func undo(lines [][]byte, changes []coord) {
-    for _, change := range changes {
-        lines[change.x][change.y] = '.'
-    }
 }
