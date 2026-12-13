@@ -20,21 +20,6 @@ type solver struct {
     blockages int
 }
 
-func NewSolver(lines [][]byte) *solver {
-    return &solver{lines, []coord{}, countBlockages(lines)}
-}
-
-func (s *solver) set(c coord, v byte) {
-    s.lines[c.x][c.y] = v
-    s.changes = append(s.changes, c)
-}
-
-func (s *solver) undo(until int) {
-    for _, change := range s.changes[until:] {
-        s.lines[change.x][change.y] = '.'
-    }
-}
-
 type coord struct {
     x int
     y int
@@ -67,7 +52,7 @@ var charToConnections = map[byte][4]connectionType{
 }
 
 func main() {
-	file, err := os.Open("test_input.txt")
+	file, err := os.Open("input.txt")
 
 	if err != nil {
 		panic(err)
@@ -86,7 +71,7 @@ func main() {
 		panic(err)
 	}
 
-    if !NewSolver(lines).repairCircuitBoard(coord{0, 0}) {
+    if !solve(lines) {
         panic("no valid solution")
     }
 
@@ -107,38 +92,57 @@ func main() {
     }
 }
 
-func (s *solver) repairCircuitBoard(start coord) bool {
-    resetPoint := len(s.changes)
+func solve(lines [][]byte) bool {
+    stack := []coord{}
     
-    if !s.fillFixedCells(start) {
-        s.undo(resetPoint)
-        
+    for i := range lines {
+        for j := range lines[0] {
+            if lines[i][j] == '.' {
+                stack = append(stack, coord{i, j})
+            }
+        }
+    }
+
+    s := &solver{lines, []coord{}, countBlockages(lines)}
+    
+    if !s.fillFixedCells(stack) {
         return false
     }
 
+    return s.repairCircuitBoard(coord{0, 0})
+}
+
+func (s *solver) set(c coord, v byte) {
+    s.lines[c.x][c.y] = v
+    s.changes = append(s.changes, c)
+}
+
+func (s *solver) undo(until int) {
+    for _, change := range s.changes[until:] {
+        s.lines[change.x][change.y] = '.'
+    }
+
+    s.changes = s.changes[:until]
+}
+
+func (s *solver) repairCircuitBoard(start coord) bool {
     unknown, ok := s.getUnknownCell(start)
     
     if !ok {
-        if s.hasCycles() {
-            s.undo(resetPoint)
-
-            return false
-        }
-        
-        return true
+        return !s.hasCycles()
     }
+
+    resetPoint := len(s.changes)
 
     for _, value := range s.getPossibleCellValues(unknown) {
         s.set(unknown, value)
 
-        if s.repairCircuitBoard(unknown) {
+        if s.fillFixedCells(s.getNeighbours(unknown)) && s.repairCircuitBoard(unknown) {
             return true
         }
 
-        s.undo(len(s.changes) - 1)
+        s.undo(resetPoint)
     }
-
-    s.undo(resetPoint)
 
     return false
 }
@@ -157,44 +161,41 @@ func countBlockages(lines [][]byte) int {
     return blockedCount
 }
 
-func (s *solver) fillFixedCells(start coord) bool {
-    jStart := start.y
-    stack := []coord{}
-
-    for i := start.x; i < len(s.lines); i++ {
-        for j := jStart; j < len(s.lines[0]); j++ {
-            jStart = 0
-
-            if s.lines[i][j] == '.' {
-                stack = append(stack, coord{i, j})
-            }
-        }
-    }
-
+func (s *solver) fillFixedCells(stack []coord) bool {
     for len(stack) > 0 {
         current := stack[len(stack) - 1]
         stack = stack[:len(stack) - 1]
-        values := s.getPossibleCellValues(current)
+        
+        if s.lines[current.x][current.y] == '.' {
+            values := s.getPossibleCellValues(current)
     
-        switch len(values) {
-        case 0:
-            return false
-        case 1:
-            s.set(current, values[0])
-
-            for _, offset := range offsets {
-                c := coord{current.x + offset.x, current.y + offset.y}
-
-                if 0 <= c.x && c.x < len(s.lines) && 0 <= c.y && c.y < len(s.lines[0]) {
-                    if s.lines[c.x][c.y] == '.' {
-                        stack = append(stack, c)
-                    }
-                }
+            switch len(values) {
+            case 0:
+                return false
+            case 1:
+                s.set(current, values[0])
+                stack = append(stack, s.getNeighbours(current)...)
             }
         }
     }
 
     return true
+}
+
+func (s *solver) getNeighbours(c coord) []coord {
+    neighbours := []coord{}
+
+    for _, offset := range offsets {
+        c := coord{c.x + offset.x, c.y + offset.y}
+
+        if 0 <= c.x && c.x < len(s.lines) && 0 <= c.y && c.y < len(s.lines[0]) {
+            if s.lines[c.x][c.y] == '.' {
+                neighbours = append(neighbours, c)
+            }
+        }
+    }
+
+    return neighbours
 }
 
 func (s *solver) getPossibleCellValues(cell coord) []byte {
@@ -215,7 +216,7 @@ func (s *solver) getPossibleCellValues(cell coord) []byte {
         }
     }
 
-    values := []byte{}
+    values := make([]byte, 0, 4)
 
     for char, connection := range charToConnections {
         v := char != '#'
