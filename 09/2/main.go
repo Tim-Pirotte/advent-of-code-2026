@@ -130,16 +130,20 @@ func main() {
 
 func solve(lines [][]byte) bool {
     stack := []coord{}
+    blockages := 0
     
     for i := range lines {
         for j := range lines[0] {
-            if lines[i][j] == '.' {
+            switch lines[i][j] {
+            case '.':
                 stack = append(stack, coord{i, j})
+            case '#':
+                blockages++
             }
         }
     }
 
-    s := &solver{lines, []coord{}, countBlockages(lines)}
+    s := &solver{lines, []coord{}, blockages}
     
     if !s.fillFixedCells(stack) {
         return false
@@ -181,20 +185,6 @@ func (s *solver) repairCircuitBoard(start coord) bool {
     }
 
     return false
-}
-
-func countBlockages(lines [][]byte) int {
-    blockedCount := 0
-
-    for _, line := range lines {
-        for _, char := range line {
-            if char == '#' {
-                blockedCount++
-            }
-        }
-    }
-
-    return blockedCount
 }
 
 func (s *solver) fillFixedCells(stack []coord) bool {

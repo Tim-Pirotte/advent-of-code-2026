@@ -1,2 +1,4 @@
 input.txt
 test_input.txt
+*.exe
+*.prof
