@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"runtime/pprof"
 )
 
 type connectionType int
@@ -83,7 +84,21 @@ func init() {
 }
 
 func main() {
-	file, err := os.Open("test_input.txt")
+    f, err := os.Create("cpu.prof")
+
+    if err != nil {
+        panic(err)
+    }
+    
+    defer f.Close()
+
+    if err := pprof.StartCPUProfile(f); err != nil {
+        panic(err)
+    }
+
+    defer pprof.StopCPUProfile()
+
+	file, err := os.Open("input.txt")
 
 	if err != nil {
 		panic(err)
@@ -230,7 +245,9 @@ func (s *solver) getPossibleCellValues(cell coord) []byte {
 
         if x < 0 || x >= len(s.lines) || y < 0 || y >= len(s.lines[0]) {
             i += int(block) * powersOf3[k]
-        } else if char := s.lines[x][y]; char != '.' {
+        } else if char := s.lines[x][y]; char == '#' {
+            i += int(block) * powersOf3[k]
+        } else if char != '.' {
             i += int(charToConnections[char][(k + 2) % 4]) * powersOf3[k]
         }
     }
