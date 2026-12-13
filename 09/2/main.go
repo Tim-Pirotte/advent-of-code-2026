@@ -46,7 +46,7 @@ var charToConnections = map[byte][4]connectionType{
 }
 
 func main() {
-	file, err := os.Open("input.txt")
+	file, err := os.Open("test_input.txt")
 
 	if err != nil {
 		panic(err)
@@ -133,26 +133,33 @@ func countBlockages(lines [][]byte) int {
 }
 
 func fillFixedCells(lines [][]byte, start coord) bool {
-    changed := true
+    stack := []coord{}
 
-    for changed {
-        changed = false
-        jStart := start.y
-        
-        for i := start.x; i < len(lines); i++ {
-            for j := jStart; j < len(lines[0]); j++ {
-                jStart = 0
+    for i := range lines {
+        for j := range lines[0] {
+            if lines[i][j] == '.' {
+                stack = append(stack, coord{i, j})
+            }
+        }
+    }
 
-                if lines[i][j] == '.' {
-                    values := getPossibleCellValues(lines, coord{i, j})
+    for len(stack) > 0 {
+        current := stack[len(stack) - 1]
+        stack = stack[:len(stack) - 1]
+        values := getPossibleCellValues(lines, current)
+    
+        switch len(values) {
+        case 0:
+            return false
+        case 1:
+            lines[current.x][current.y] = values[0]
 
-                    if len(values) == 0 {
-                        return false
-                    }
+            for _, offset := range offsets {
+                c := coord{current.x + offset.x, current.y + offset.y}
 
-                    if len(values) == 1 {
-                        changed = true
-                        lines[i][j] = values[0]
+                if 0 <= c.x && c.x < len(lines) && 0 <= c.y && c.y < len(lines[0]) {
+                    if lines[c.x][c.y] == '.' {
+                        stack = append(stack, c)
                     }
                 }
             }
