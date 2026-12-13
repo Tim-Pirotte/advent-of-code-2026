@@ -133,9 +133,11 @@ func solve(lines [][]byte) bool {
     return s.repairCircuitBoard(coord{0, 0})
 }
 
-func (s *solver) set(c coord, v byte) {
+func (s *solver) set(c coord, v byte) bool {
     s.lines[c.x][c.y] = v
     s.changes = append(s.changes, c)
+
+    return !s.hasCycles(c)
 }
 
 func (s *solver) undo(until int) {
@@ -156,9 +158,7 @@ func (s *solver) repairCircuitBoard(start coord) bool {
     resetPoint := len(s.changes)
 
     for _, value := range s.getPossibleCellValues(unknown) {
-        s.set(unknown, value)
-
-        if !s.hasCycles(unknown) && s.fillFixedCells(s.getNeighbours(unknown)) && s.repairCircuitBoard(unknown) {
+        if s.set(unknown, value) && s.fillFixedCells(s.getNeighbours(unknown)) && s.repairCircuitBoard(unknown) {
             return true
         }
 
@@ -194,9 +194,7 @@ func (s *solver) fillFixedCells(stack []coord) bool {
             case 0:
                 return false
             case 1:
-                s.set(current, values[0])
-                
-                if s.hasCycles(current) {
+                if !s.set(current, values[0]) {
                     return false
                 }
 
@@ -241,19 +239,37 @@ func (s *solver) getPossibleCellValues(cell coord) []byte {
 }
 
 func (s *solver) getUnknownCell(start coord) (coord, bool) {
-    jStart := start.y
-    
-    for i := start.x; i < len(s.lines); i++ {
-        for j := jStart; j < len(s.lines[0]); j++ {
-            jStart = 0
+    for d := 0; d <= len(s.lines) + len(s.lines[0]); d++ {
+        for xDiagonal := -d; xDiagonal <= d; xDiagonal++ {
+            x := start.x + xDiagonal
 
-            if s.lines[i][j] == '.' {
-                return coord{i, j}, true
+            if 0 <= x && x < len(s.lines) {
+                rem := d - abs(xDiagonal)
+
+                for _, yDiagonal := range [2]int{-rem, rem} {
+                    y := start.y + yDiagonal
+
+                    if 0 <= y && y < len(s.lines[0]) && s.lines[x][y] == '.' {
+                        return coord{x, y}, true
+                    }
+
+                    if rem == 0 {
+                        break
+                    }
+                }
             }
         }
     }
 
     return coord{}, false
+}
+
+func abs(a int) int {
+	if a < 0 {
+        return -a
+    }
+
+    return a
 }
 
 func (s *solver) hasCycles(start coord) bool {
