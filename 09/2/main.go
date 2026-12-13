@@ -66,7 +66,7 @@ func main() {
 	}
 
     blockages := countBlockages(lines)
-    ok := repairCircuitBoard(lines, blockages, coord{0, 0})
+    _, ok := repairCircuitBoard(lines, blockages, coord{0, 0})
 
     if !ok {
         panic("no valid solution")
@@ -89,33 +89,34 @@ func main() {
     }
 }
 
-func repairCircuitBoard(lines [][]byte, blockages int, start coord) bool {
-    if !fillFixedCells(lines, start) {
-        return false
+func repairCircuitBoard(lines [][]byte, blockages int, start coord) ([]coord, bool) {
+    changes, ok := fillFixedCells(lines, start) 
+    
+    if !ok {
+        return changes, false
     }
 
     unknown, ok := getUnknownCell(lines, start)
     
     if !ok {
-        return !hasCycles(lines, blockages)
+        return changes, !hasCycles(lines, blockages)
     }
     
     values := getPossibleCellValues(lines, unknown)
 
     for _, value := range values {
-        linesCopy := copyLines(lines)
-        linesCopy[unknown.x][unknown.y] = value
-        
-        if repairCircuitBoard(linesCopy, blockages, unknown) {
-            for i := range lines {
-                lines[i] = linesCopy[i]
-            }
+        lines[unknown.x][unknown.y] = value
+        furtherChanges, ok := repairCircuitBoard(lines, blockages, unknown)
 
-            return true
+        if ok {
+            return nil, true
         }
+
+        undo(lines, furtherChanges)
+        undo(lines, []coord{unknown})
     }
 
-    return false
+    return changes, false
 }
 
 func countBlockages(lines [][]byte) int {
@@ -132,11 +133,15 @@ func countBlockages(lines [][]byte) int {
     return blockedCount
 }
 
-func fillFixedCells(lines [][]byte, start coord) bool {
+func fillFixedCells(lines [][]byte, start coord) ([]coord, bool) {
+    jStart := start.y
     stack := []coord{}
+    changes := []coord{}
 
-    for i := range lines {
-        for j := range lines[0] {
+    for i := start.x; i < len(lines); i++ {
+        for j := jStart; j < len(lines[0]); j++ {
+            jStart = 0
+
             if lines[i][j] == '.' {
                 stack = append(stack, coord{i, j})
             }
@@ -150,9 +155,10 @@ func fillFixedCells(lines [][]byte, start coord) bool {
     
         switch len(values) {
         case 0:
-            return false
+            return nil, false
         case 1:
             lines[current.x][current.y] = values[0]
+            changes = append(changes, current)
 
             for _, offset := range offsets {
                 c := coord{current.x + offset.x, current.y + offset.y}
@@ -166,7 +172,7 @@ func fillFixedCells(lines [][]byte, start coord) bool {
         }
     }
 
-    return true
+    return changes, true
 }
 
 func getPossibleCellValues(lines [][]byte, cell coord) []byte {
@@ -206,17 +212,6 @@ func getPossibleCellValues(lines [][]byte, cell coord) []byte {
     }
 
     return values
-}
-
-func copyLines(lines [][]byte) [][]byte {
-    linesCopy := make([][]byte, len(lines))
-
-    for i := range linesCopy {
-        linesCopy[i] = make([]byte, len(lines[0]))
-        copy(linesCopy[i], lines[i])
-    }
-
-    return linesCopy
 }
 
 func getUnknownCell(lines [][]byte, start coord) (coord, bool) {
@@ -286,4 +281,10 @@ func hasCycles(lines [][]byte, blockages int) bool {
     }
 
     return false
+}
+
+func undo(lines [][]byte, changes []coord) {
+    for _, change := range changes {
+        lines[change.x][change.y] = '.'
+    }
 }
