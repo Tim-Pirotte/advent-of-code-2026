@@ -19,12 +19,6 @@ type coord struct {
     y int
 }
 
-type island struct {
-    start coord
-    min   coord
-    max   coord
-}
-
 var offsets = [4]coord{
     {0, -1},
     {-1, 0},
@@ -52,7 +46,7 @@ var charToConnections = map[byte][4]connectionType{
 }
 
 func main() {
-	file, err := os.Open("test_input.txt")
+	file, err := os.Open("input.txt")
 
 	if err != nil {
 		panic(err)
@@ -71,7 +65,8 @@ func main() {
 		panic(err)
 	}
 
-    ok := repairCircuitBoard(lines)
+    blockages := countBlockages(lines)
+    ok := repairCircuitBoard(lines, blockages, coord{0, 0})
 
     if !ok {
         panic("no valid solution")
@@ -94,14 +89,60 @@ func main() {
     }
 }
 
-func repairCircuitBoard(lines [][]byte) bool {
+func repairCircuitBoard(lines [][]byte, blockages int, start coord) bool {
+    if !fillFixedCells(lines, start) {
+        return false
+    }
+
+    unknown, ok := getUnknownCell(lines, start)
+    
+    if !ok {
+        return !hasCycles(lines, blockages)
+    }
+    
+    values := getPossibleCellValues(lines, unknown)
+
+    for _, value := range values {
+        linesCopy := copyLines(lines)
+        linesCopy[unknown.x][unknown.y] = value
+        
+        if repairCircuitBoard(linesCopy, blockages, unknown) {
+            for i := range lines {
+                lines[i] = linesCopy[i]
+            }
+
+            return true
+        }
+    }
+
+    return false
+}
+
+func countBlockages(lines [][]byte) int {
+    blockedCount := 0
+
+    for _, line := range lines {
+        for _, char := range line {
+            if char == '#' {
+                blockedCount++
+            }
+        }
+    }
+
+    return blockedCount
+}
+
+func fillFixedCells(lines [][]byte, start coord) bool {
     changed := true
 
     for changed {
         changed = false
+        jStart := start.y
+        
+        for i := start.x; i < len(lines); i++ {
+            for j := jStart; j < len(lines[0]); j++ {
+                jStart = 0
 
-        for i := range lines {
-            for j := range len(lines[0]) {
                 if lines[i][j] == '.' {
                     values := getPossibleCellValues(lines, coord{i, j})
 
@@ -118,65 +159,7 @@ func repairCircuitBoard(lines [][]byte) bool {
         }
     }
 
-    validIslands := map[island][][]byte{}
-    islands := getIslands(lines)
-
-    for _, island := range islands {
-        islandLines := getIslandLines(lines, island)
-        unknown, _ := getUnknownCell(islandLines)
-        values := getPossibleCellValues(islandLines, unknown)
-        // blockages := countBlockages(islandLines)
-        valid := false
-
-        for i, value := range values {
-            islandLines[unknown.x][unknown.y] = value
-            
-            if ok := repairCircuitBoard(islandLines); ok { // && !hasCycles(islandLines, blockages) {
-                validIslands[island] = islandLines
-                valid = true
-
-                break
-            }
-
-            if i != len(values) - 1 {
-                islandLines = getIslandLines(lines, island)
-            }
-        }
-
-        if !valid {
-            return false
-        }
-    }
-
-    if len(islands) != len(validIslands) {
-        return false
-    }
-
-    // If we parallelize this then we have to be carefull with overwriting overlapping islands
-    for island, islandLines := range validIslands {
-        minX := max(island.min.x - 1, 0)
-        minY := max(island.min.y - 1, 0)
-
-        for i := range islandLines { 
-            copy(lines[minX + i][minY:minY + len(islandLines[i])], islandLines[i])
-        }
-    }
-
     return true
-}
-
-func countBlockages(lines [][]byte) int {
-    blockedCount := 0
-
-    for _, line := range lines {
-        for _, char := range line {
-            if char == '#' {
-                blockedCount++
-            }
-        }
-    }
-
-    return blockedCount
 }
 
 func getPossibleCellValues(lines [][]byte, cell coord) []byte {
@@ -218,74 +201,25 @@ func getPossibleCellValues(lines [][]byte, cell coord) []byte {
     return values
 }
 
-func getIslands(lines [][]byte) []island {
-    islands := []island{}
-    seen := make([][]bool, len(lines))
+func copyLines(lines [][]byte) [][]byte {
+    linesCopy := make([][]byte, len(lines))
 
-    for i := range seen {
-        seen[i] = make([]bool, len(lines[0]))
+    for i := range linesCopy {
+        linesCopy[i] = make([]byte, len(lines[0]))
+        copy(linesCopy[i], lines[i])
     }
 
-    for i, line := range lines {
-        for j, cell := range line {
-            if cell == '.' && !seen[i][j] {
-                seen[i][j] = true
-                startCoord := coord{i, j}
-                stack := []coord{startCoord}
-                minCoord := startCoord
-                maxCoord := startCoord
-
-                for len(stack) > 0 {
-                    c := stack[len(stack) - 1]
-                    stack = stack[:len(stack) - 1]
-                
-                    for _, offset := range offsets {
-                        x := c.x + offset.x
-                        y := c.y + offset.y
-
-                        if 0 <= x && x < len(lines) && 0 <= y && y < len(line) {
-                            if lines[x][y] == '.' && !seen[x][y] {
-                                seen[x][y] = true
-                                coord := coord{x, y}
-                                stack = append(stack, coord)
-
-                                minCoord.x = min(minCoord.x, coord.x)
-                                minCoord.y = min(minCoord.y, coord.y)
-                                maxCoord.x = max(maxCoord.x, coord.x)
-                                maxCoord.y = max(maxCoord.y, coord.y)
-                            }
-                        }
-                    }
-                }
-
-                islands = append(islands, island{startCoord, minCoord, maxCoord})
-            }
-        }
-    }
-
-    return islands
+    return linesCopy
 }
 
-func getIslandLines(lines [][]byte, island island) [][]byte {
-    minX := max(island.min.x-1, 0)
-    minY := max(island.min.y-1, 0)
-    maxX := min(island.max.x+1, len(lines) - 1)
-    maxY := min(island.max.y+1, len(lines[0]) - 1)
+func getUnknownCell(lines [][]byte, start coord) (coord, bool) {
+    jStart := start.y
+    
+    for i := start.x; i < len(lines); i++ {
+        for j := jStart; j < len(lines[0]); j++ {
+            jStart = 0
 
-    islandLines := make([][]byte, maxX - minX + 1)
-
-    for i := range islandLines {
-        islandLines[i] = make([]byte, maxY - minY + 1)
-        copy(islandLines[i], lines[minX + i][minY:maxY + 1])
-    }
-
-    return islandLines
-}
-
-func getUnknownCell(lines [][]byte) (coord, bool) {
-    for i, line := range lines {
-        for j, char := range line {
-            if char == '.' {
+            if lines[i][j] == '.' {
                 return coord{i, j}, true
             }
         }
