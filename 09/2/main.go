@@ -16,8 +16,16 @@ const (
 
 type solver struct {
     lines      [][]byte
-    changes    []coord
-    blockages  int
+    changes    []change
+    parents    []int
+    sizes      []int
+    history    []int
+    lineLength int
+}
+
+type change struct {
+    c          coord
+    resetPoint int
 }
 
 type coord struct {
@@ -124,7 +132,7 @@ func main() {
 func solve(lines [][]byte) bool {
     stack := []coord{}
     blockages := 0
-    
+
     for i := range lines {
         for j := range lines[0] {
             switch lines[i][j] {
@@ -136,8 +144,31 @@ func solve(lines [][]byte) bool {
         }
     }
 
-    s := &solver{lines, []coord{}, blockages}
+    size := len(lines) * len(lines[0])
+    s := &solver{lines, []change{}, make([]int, size), make([]int, size), []int{}, size - blockages}
     
+    for i := range s.parents {
+        s.parents[i] = i
+        s.sizes[i] = 1
+    }
+
+    for i := range lines {
+        for j := range lines[0] {
+            for _, k := range [2]int{2, 3} {
+                if charToConnectionsTable[lines[i][j]][k] == connect {
+                    x := i + offsets[k].x
+                    y := j + offsets[k].y
+                    
+                    if x < len(lines) && y < len(lines[0]) && s.lines[x][y] != '.' {
+                        if !s.union(i * len(lines[0]) + j, x * len(lines[0]) + y) {
+                            return false
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     if !s.fillFixedCells(stack) {
         return false
     }
@@ -145,18 +176,69 @@ func solve(lines [][]byte) bool {
     return s.repairCircuitBoard(coord{0, 0})
 }
 
+func (s *solver) find(i int) int {
+    for s.parents[i] != i {
+        i = s.parents[i]
+    }
+
+    return i
+}
+
+func (s *solver) union(a, b int) bool {
+    parentA := s.find(a)
+    parentB := s.find(b)
+
+    if parentA == parentB {
+        return s.sizes[parentA] == s.lineLength
+    }
+
+    if s.sizes[parentA] < s.sizes[parentB] {
+        parentA, parentB = parentB, parentA
+    }
+
+    s.parents[parentB] = parentA
+    s.sizes[parentA] += s.sizes[parentB]
+    s.history = append(s.history, parentB)
+
+    return true
+}
+
 func (s *solver) set(c coord, v byte) bool {
     s.lines[c.x][c.y] = v
-    s.changes = append(s.changes, c)
+    s.changes = append(s.changes, change{c, len(s.history)})
 
-    return !s.hasCycles(c)
+    w := len(s.lines[0])
+
+    for k, t := range charToConnectionsTable[v] {
+        if t == connect {
+            n := coord{c.x + offsets[k].x, c.y + offsets[k].y}
+    
+            if s.lines[n.x][n.y] != '.' && !s.union(c.x * w + c.y, n.x * w + n.y) {
+                return false
+            }
+        }
+    }
+    
+    return true
 }
 
 func (s *solver) undo(until int) {
-    for _, change := range s.changes[until:] {
-        s.lines[change.x][change.y] = '.'
-    }
+    for i := len(s.changes) - 1; i >= until; i-- {
+        change := s.changes[i]
+    
+        for len(s.history) > change.resetPoint {
+            node := s.history[len(s.history)-1]
+            s.history = s.history[:len(s.history)-1]
 
+            nodeParent := s.parents[node]
+
+            s.sizes[nodeParent] -= s.sizes[node]
+            s.parents[node] = node
+        }
+
+        s.lines[change.c.x][change.c.y] = '.'
+    }
+    
     s.changes = s.changes[:until]
 }
 
@@ -268,37 +350,6 @@ func abs(a int) int {
     }
 
     return a
-}
-
-func (s *solver) hasCycles(start coord) bool {
-    entrypoint := getEntrypoint(s.lines[start.x][start.y])
-
-    current := start
-
-    for i := 0; i < len(s.lines) * len(s.lines[0]) - s.blockages - 1; i++ {
-        char := s.lines[current.x][current.y]
-
-        if char == '.' {
-            return false
-        }
-
-        for j, t := range charToConnectionsTable[char] {
-            if j != entrypoint && t == connect {
-                current.x += offsets[j].x
-                current.y += offsets[j].y
-
-                entrypoint = (j + 2) % 4
-
-                if current == start {
-                    return true
-                }
-
-                break
-            }
-        }
-    }
-
-    return false
 }
 
 func getEntrypoint(char byte) int {
